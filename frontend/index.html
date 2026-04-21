@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>AI Assignment Evaluator</title>
+
+    <style>
+        body { font-family: Arial; margin: 0; background: #f4f6f9; }
+
+        .nav { background: #222; padding: 12px; }
+        .nav button {
+            color: white;
+            background: none;
+            border: none;
+            margin-right: 15px;
+            cursor: pointer;
+            font-size: 15px;
+        }
+
+        .section { display: none; padding: 20px; }
+
+        input, textarea {
+            width: 100%;
+            margin: 10px 0;
+            padding: 10px;
+        }
+
+        button.action {
+            padding: 12px;
+            width: 100%;
+            border: none;
+            color: white;
+            margin-top: 10px;
+            cursor: pointer;
+            font-size: 15px;
+        }
+
+        .green { background: green; }
+        .red { background: red; }
+
+        button:disabled {
+            background: gray;
+        }
+
+        #result {
+            margin-top: 20px;
+        }
+
+        /* Spinner */
+        .spinner {
+            border: 5px solid #eee;
+            border-top: 5px solid green;
+            border-radius: 50%;
+            width: 45px;
+            height: 45px;
+            animation: spin 1s linear infinite;
+            margin: auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        #loader {
+            display: none;
+            text-align: center;
+            margin-top: 20px;
+        }
+
+        .dots::after {
+            content: "";
+            animation: dots 1.5s infinite;
+        }
+
+        @keyframes dots {
+            0% { content: ""; }
+            33% { content: "."; }
+            66% { content: ".."; }
+            100% { content: "..."; }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="nav">
+    <button onclick="show('dashboard')">Dashboard</button>
+    <button onclick="show('evaluate')">Evaluate</button>
+    <button onclick="show('history')">History</button>
+    <button onclick="show('contact')">Contact</button>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashboard" class="section">
+    <h2>Dashboard</h2>
+    <p id="stats">Loading...</p>
+</div>
+
+<!-- EVALUATE -->
+<div id="evaluate" class="section">
+    <h2>Evaluate Assignment</h2>
+
+    <input id="username" placeholder="Username">
+    <input id="password" type="password" placeholder="Password">
+
+    <textarea id="content" rows="5" placeholder="Enter assignment"></textarea>
+
+    <input type="file">
+
+    <button id="evalBtn" class="action green">Evaluate</button>
+    <button class="action red" onclick="clearData()">Clear</button>
+
+    <!-- Loader -->
+    <div id="loader">
+        <div class="spinner"></div>
+        <p><b>🤖 Evaluating content quality, grammar & scoring<span class="dots"></span></b></p>
+    </div>
+
+    <div id="result"></div>
+</div>
+
+<!-- HISTORY -->
+<div id="history" class="section">
+    <h2>History</h2>
+    <button class="action green" onclick="loadHistory()">Load History</button>
+    <div id="historyBox"></div>
+</div>
+
+<!-- CONTACT -->
+<div id="contact" class="section">
+    <h2>Contact Faculty</h2>
+    <textarea placeholder="Write message..."></textarea>
+    <button class="action green">Send</button>
+</div>
+
+<script>
+const API = "http://127.0.0.1:9000"; // ✅ IMPORTANT
+
+// SHOW SECTION
+function show(id) {
+    document.querySelectorAll(".section").forEach(s => s.style.display = "none");
+    document.getElementById(id).style.display = "block";
+
+    if(id === "dashboard") loadDashboard();
+}
+
+// CLEAR
+function clearData() {
+    document.getElementById("content").value = "";
+    document.getElementById("result").innerHTML = "";
+}
+
+// EVALUATE
+function evaluate() {
+    const btn = document.getElementById("evalBtn");
+
+    const content = document.getElementById("content").value;
+    const username = document.getElementById("username").value;
+    const password = document.getElementById("password").value;
+
+    btn.disabled = true;
+    btn.innerText = "Evaluating...";
+
+    document.getElementById("loader").style.display = "block";
+    document.getElementById("result").innerHTML = "";
+
+    fetch(`${API}/evaluate?username=${username}&password=${password}`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ content: content })
+    })
+    .then(res => res.json())
+    .then(data => {
+
+        document.getElementById("loader").style.display = "none";
+        btn.disabled = false;
+        btn.innerText = "Evaluate";
+
+        let color = "black";
+        if (data.score < 30) color = "red";
+        else if (data.score < 70) color = "orange";
+        else color = "green";
+
+        document.getElementById("result").innerHTML =
+            `<h3 style="color:${color}">📊 Score: ${data.score}</h3>
+             <pre>${data.result}</pre>`;
+    })
+    .catch(err => {
+        document.getElementById("loader").style.display = "none";
+        btn.disabled = false;
+        btn.innerText = "Evaluate";
+
+        document.getElementById("result").innerHTML = "❌ Error connecting to backend";
+        console.error(err);
+    });
+}
+
+// HISTORY
+function loadHistory() {
+    fetch(`${API}/history`)
+    .then(res => res.json())
+    .then(data => {
+        let html = "";
+        data.forEach(item => {
+            html += `<p><b>Score:</b> ${item.score}<br>${item.result}</p><hr>`;
+        });
+        document.getElementById("historyBox").innerHTML = html;
+    });
+}
+
+// DASHBOARD
+function loadDashboard() {
+    fetch(`${API}/history`)
+    .then(res => res.json())
+    .then(data => {
+        document.getElementById("stats").innerHTML =
+            `Total Evaluations: <b>${data.length}</b>`;
+    });
+}
+
+// EVENT
+document.getElementById("evalBtn").addEventListener("click", evaluate);
+
+// DEFAULT LOAD
+show("dashboard");
+</script>
+
+</body>
+</html>
